@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Documents - QUIC Collaborative Editor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+        .header h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        .header p {
+            font-size: 18px;
+            opacity: 0.9;
+        }
+        .actions {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .documents-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .doc-card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .doc-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        }
+        .doc-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #212529;
+            margin-bottom: 8px;
+        }
+        .doc-meta {
+            font-size: 14px;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+        .doc-actions {
+            margin-top: 16px;
+            display: flex;
+            gap: 8px;
+        }
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-edit {
+            background: #667eea;
+            color: white;
+        }
+        .btn-edit:hover {
+            background: #5568d3;
+        }
+        .btn-delete {
+            background: #ef4444;
+            color: white;
+        }
+        .btn-delete:hover {
+            background: #dc2626;
+        }
+        .empty-state {
+            background: white;
+            border-radius: 12px;
+            padding: 60px 40px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .empty-state h2 {
+            font-size: 24px;
+            color: #495057;
+            margin-bottom: 12px;
+        }
+        .empty-state p {
+            font-size: 16px;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ QUIC Collaborative Editor</h1>
+            <p>Real-time document collaboration with Operational Transformation</p>
+        </div>
+        
+        <div class="actions">
+            <input type="text" id="new-doc-title" placeholder="Enter document title...">
+            <button class="btn btn-primary" onclick="createDocument()">📄 Create Document</button>
+        </div>
+        
+        {{if .Documents}}
+        <div class="documents-grid">
+            {{range .Documents}}
+            <div class="doc-card">
+                <div class="doc-title">{{.Title}}</div>
+                <div class="doc-meta">📅 Created: {{.CreatedAt.Format "Jan 02, 2006"}}</div>
+                <div class="doc-meta">🕒 Updated: {{.UpdatedAt.Format "Jan 02, 2006 15:04"}}</div>
+                <div class="doc-meta">📝 Version: {{.Version}}</div>
+                <div class="doc-meta" style="font-size: 11px; color: #adb5bd;">ID: {{.ID}}</div>
+                <div class="doc-actions">
+                    <button class="btn-small btn-edit" onclick="location.href='/editor/{{.ID}}'">✏️ Edit</button>
+                    <button class="btn-small btn-delete" onclick="deleteDocument('{{.ID}}')">🗑️ Delete</button>
+                </div>
+            </div>
+            {{end}}
+        </div>
+        {{else}}
+        <div class="empty-state">
+            <h2>No documents yet</h2>
+            <p>Create your first document to get started!</p>
+        </div>
+        {{end}}
+    </div>
+    
+    <script>
+        function createDocument() {
+            const title = document.getElementById('new-doc-title').value || 'Untitled Document';
+            
+            fetch('/api/documents', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    title: title,
+                    content: ''
+                })
+            })
+            .then(res => res.json())
+            .then(doc => {
+                location.href = '/editor/' + doc.id;
+            })
+            .catch(err => {
+                alert('Error creating document: ' + err);
+            });
+        }
+        
+        function deleteDocument(id) {
+            if (!confirm('Are you sure you want to delete this document?')) {
+                return;
+            }
+            
+            fetch('/api/documents/' + id, {
+                method: 'DELETE'
+            })
+            .then(() => {
+                location.reload();
+            })
+            .catch(err => {
+                alert('Error deleting document: ' + err);
+            });
+        }
+        
+        // Allow Enter key to create document
+        document.getElementById('new-doc-title').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                createDocument();
+            }
+        });
+    </script>
+</body>
+</html>
+

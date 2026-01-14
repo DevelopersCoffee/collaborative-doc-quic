@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - QUIC Collaborative Editor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 24px; font-weight: 600; }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .toolbar {
+            background: #f8f9fa;
+            padding: 15px 30px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5568d3; }
+        .btn-secondary { background: #e9ecef; color: #495057; }
+        .btn-secondary:hover { background: #dee2e6; }
+        .btn-success { background: #4ade80; color: white; }
+        .btn-success:hover { background: #22c55e; }
+        input[type="text"] {
+            padding: 8px 12px;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            font-size: 14px;
+            flex: 1;
+            min-width: 200px;
+        }
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            height: calc(100vh - 200px);
+        }
+        .editor-pane {
+            padding: 30px;
+            overflow-y: auto;
+        }
+        #editor {
+            width: 100%;
+            min-height: 500px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            font-size: 16px;
+            line-height: 1.6;
+            font-family: 'Monaco', 'Menlo', monospace;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        #editor:focus { border-color: #667eea; }
+        .sidebar {
+            background: #f8f9fa;
+            border-left: 1px solid #e9ecef;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .sidebar h3 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #495057;
+        }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .metric:last-child { border-bottom: none; }
+        .metric-label { color: #6c757d; font-size: 14px; }
+        .metric-value { font-weight: 600; color: #212529; font-size: 14px; }
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 12px;
+        }
+        .log {
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 12px;
+            font-family: monospace;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 6px;
+        }
+        .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .log-entry:last-child { border-bottom: none; }
+        .log-time { color: #6c757d; }
+        .log-msg { color: #212529; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ {{.Title}}</h1>
+            <div class="status">
+                <div class="status-dot" id="status-dot"></div>
+                <span id="status-text">Connecting...</span>
+            </div>
+        </div>
+        
+        <div class="toolbar">
+            <button class="btn btn-success" onclick="saveDocument()">💾 Save</button>
+            <button class="btn btn-secondary" onclick="location.href='/'">📂 Documents</button>
+            <input type="text" id="doc-title" value="{{.Title}}" placeholder="Document Title">
+            <button class="btn btn-secondary" onclick="updateTitle()">✏️ Rename</button>
+        </div>
+        
+        <div class="main-content">
+            <div class="editor-pane">
+                <textarea id="editor" placeholder="Start typing...">{{.Content}}</textarea>
+            </div>
+            
+            <div class="sidebar">
+                <h3>📊 Metrics</h3>
+                <div class="card">
+                    <div class="metric">
+                        <span class="metric-label">Document ID</span>
+                        <span class="metric-value" style="font-size: 10px;">{{.ID}}</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">Version</span>
+                        <span class="metric-value" id="version">{{.Version}}</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">Operations</span>
+                        <span class="metric-value" id="op-count">0</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">Latency</span>
+                        <span class="metric-value" id="latency">0ms</span>
+                    </div>
+                </div>
+
+                <h3>👥 Active Users (<span id="user-count">1</span>)</h3>
+                <div class="card" id="users-list">
+                    <div class="user-item">
+                        <div class="user-avatar" style="background: #667eea;">You</div>
+                        <span>You (editing)</span>
+                    </div>
+                </div>
+
+                <h3>📝 Activity Log</h3>
+                <div class="log" id="activity-log">
+                    <div class="log-entry">
+                        <span class="log-time">{{.CreatedAt.Format "15:04:05"}}</span>
+                        <span class="log-msg">Document loaded</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const docID = '{{.DocumentID}}';
+        const clientID = 'client-' + Math.random().toString(36).substr(2, 9);
+        let ws = null;
+        let opCount = 0;
+        let lastContent = document.getElementById('editor').value;
+        let vectorClock = {};
+        let sequenceNum = 0;
+        let activeClients = new Map(); // Map of clientID -> {id, name}
+
+        // Connect to WebSocket
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = protocol + '//' + window.location.host + '/ws/' + docID;
+            console.log('Connecting to WebSocket:', wsUrl);
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function() {
+                console.log('WebSocket opened');
+                updateStatus('Connected', true);
+                addLog('Connected to server');
+
+                // Send join message
+                const joinMsg = {
+                    type: 'join',
+                    clientId: clientID,
+                    documentId: docID
+                };
+                console.log('Sending join message:', joinMsg);
+                ws.send(JSON.stringify(joinMsg));
+            };
+
+            ws.onmessage = function(event) {
+                console.log('WebSocket message received:', event.data);
+                const msg = JSON.parse(event.data);
+                handleMessage(msg);
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket error:', error);
+                updateStatus('Error', false);
+                addLog('Connection error: ' + (error.message || 'Unknown error'));
+            };
+
+            ws.onclose = function(event) {
+                console.log('WebSocket closed:', event.code, event.reason);
+                updateStatus('Disconnected', false);
+                addLog('Disconnected from server (code: ' + event.code + ')');
+                setTimeout(connect, 3000); // Reconnect after 3s
+            };
+        }
+
+        function handleMessage(msg) {
+            switch(msg.type) {
+                case 'init':
+                    // Initial document state
+                    document.getElementById('editor').value = msg.document.content;
+                    document.getElementById('version').textContent = msg.document.version;
+                    lastContent = msg.document.content;
+
+                    // Initialize active clients list
+                    if (msg.activeClients) {
+                        msg.activeClients.forEach(client => {
+                            activeClients.set(client.id, client);
+                        });
+                        updateActiveUsers();
+                    }
+
+                    addLog('Document initialized');
+                    break;
+
+                case 'operation':
+                    // Apply remote operation
+                    applyOperation(msg.operation);
+                    break;
+
+                case 'client_join':
+                    if (msg.client) {
+                        activeClients.set(msg.client.id, msg.client);
+                        updateActiveUsers();
+                        addLog(msg.client.name + ' joined');
+                    }
+                    break;
+
+                case 'client_leave':
+                    if (msg.client) {
+                        activeClients.delete(msg.client.id);
+                        updateActiveUsers();
+                        addLog(msg.client.name + ' left');
+                    }
+                    break;
+
+                case 'user_joined':
+                    addLog('User ' + msg.clientId.substr(0, 8) + ' joined');
+                    updateUserCount(msg.userCount);
+                    break;
+
+                case 'user_left':
+                    addLog('User ' + msg.clientId.substr(0, 8) + ' left');
+                    updateUserCount(msg.userCount);
+                    break;
+            }
+        }
+
+        function applyOperation(op) {
+            // Don't apply our own operations (they're already applied locally)
+            if (op.clientId === clientID) {
+                console.log('Ignoring own operation:', op);
+                return;
+            }
+
+            const editor = document.getElementById('editor');
+            const content = editor.value;
+
+            console.log('Applying remote operation:', op, 'Current content:', content);
+
+            switch(op.type) {
+                case 'insert':
+                    editor.value = content.slice(0, op.position) + op.text + content.slice(op.position);
+                    break;
+                case 'delete':
+                    editor.value = content.slice(0, op.position) + content.slice(op.position + op.length);
+                    break;
+            }
+
+            lastContent = editor.value;
+            document.getElementById('version').textContent = op.version;
+            addLog('Remote edit: ' + op.type + ' at ' + op.position);
+        }
+
+        // Detect changes and send operations
+        document.getElementById('editor').addEventListener('input', function(e) {
+            const newContent = e.target.value;
+            const ops = detectChanges(lastContent, newContent);
+
+            ops.forEach(op => {
+                sendOperation(op);
+            });
+
+            lastContent = newContent;
+        });
+
+        function detectChanges(oldText, newText) {
+            // Simple diff algorithm
+            let i = 0;
+            while (i < oldText.length && i < newText.length && oldText[i] === newText[i]) {
+                i++;
+            }
+
+            let oldEnd = oldText.length;
+            let newEnd = newText.length;
+            while (oldEnd > i && newEnd > i && oldText[oldEnd - 1] === newText[newEnd - 1]) {
+                oldEnd--;
+                newEnd--;
+            }
+
+            const ops = [];
+
+            // Delete operation
+            if (oldEnd > i) {
+                ops.push({
+                    type: 'delete',
+                    position: i,
+                    length: oldEnd - i
+                });
+            }
+
+            // Insert operation
+            if (newEnd > i) {
+                ops.push({
+                    type: 'insert',
+                    position: i,
+                    text: newText.slice(i, newEnd)
+                });
+            }
+
+            return ops;
+        }
+
+        function sendOperation(op) {
+            sequenceNum++;
+            vectorClock[clientID] = (vectorClock[clientID] || 0) + 1;
+
+            const operation = {
+                ...op,
+                clientId: clientID,
+                vectorClock: {...vectorClock},
+                timestamp: Date.now(),
+                sequenceNum: sequenceNum
+            };
+
+            ws.send(JSON.stringify({
+                type: 'operation',
+                operation: operation
+            }));
+
+            opCount++;
+            document.getElementById('op-count').textContent = opCount;
+        }
+
+        function saveDocument() {
+            fetch('/api/documents/' + docID, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    content: document.getElementById('editor').value
+                })
+            }).then(() => {
+                addLog('Document saved');
+                alert('Document saved successfully!');
+            });
+        }
+
+        function updateTitle() {
+            const newTitle = document.getElementById('doc-title').value;
+            fetch('/api/documents/' + docID, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    title: newTitle
+                })
+            }).then(() => {
+                addLog('Title updated');
+                location.reload();
+            });
+        }
+
+        function updateStatus(text, connected) {
+            document.getElementById('status-text').textContent = text;
+            document.getElementById('status-dot').style.background = connected ? '#4ade80' : '#ef4444';
+        }
+
+        function updateUserCount(count) {
+            document.getElementById('user-count').textContent = count;
+        }
+
+        function updateActiveUsers() {
+            const usersList = document.getElementById('users-list');
+            const colors = ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#fee140', '#30cfd0'];
+
+            usersList.innerHTML = '';
+
+            // Add current user first
+            const currentUserDiv = document.createElement('div');
+            currentUserDiv.className = 'user-item';
+            currentUserDiv.innerHTML = `
+                <div class="user-avatar" style="background: ${colors[0]};">You</div>
+                <span>You (editing)</span>
+            `;
+            usersList.appendChild(currentUserDiv);
+
+            // Add other active users
+            let colorIndex = 1;
+            activeClients.forEach((client, id) => {
+                if (id !== clientID) {
+                    const userDiv = document.createElement('div');
+                    userDiv.className = 'user-item';
+                    const color = colors[colorIndex % colors.length];
+                    const initials = client.name.split(' ').map(n => n[0]).join('');
+                    userDiv.innerHTML = `
+                        <div class="user-avatar" style="background: ${color};">${initials}</div>
+                        <span>${client.name}</span>
+                    `;
+                    usersList.appendChild(userDiv);
+                    colorIndex++;
+                }
+            });
+
+            // Update user count
+            document.getElementById('user-count').textContent = activeClients.size;
+        }
+
+        function addLog(msg) {
+            const log = document.getElementById('activity-log');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date().toLocaleTimeString();
+            entry.innerHTML = '<span class="log-time">' + time + '</span> <span class="log-msg">' + msg + '</span>';
+            log.insertBefore(entry, log.firstChild);
+
+            // Keep only last 50 entries
+            while (log.children.length > 50) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        // Connect on page load
+        connect();
+    </script>
+</body>
+</html>

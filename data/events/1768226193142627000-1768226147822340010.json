@@ -1,0 +1,1 @@
+{"id":"1768226193142627000-1768226147822340010","type":"operation","timestamp":"2026-01-12T19:26:33.142631+05:30","data":{"clientId":"client-awaomz8bk","documentId":"b21c3d40-a33d-4c05-aaad-382e06f93cf4","operation":{"type":"insert","position":5,"text":"a","version":0,"clientId":"client-awaomz8bk","vectorClock":{"client-awaomz8bk":4},"timestamp":1768226193141,"sequenceNum":4}}}
